@@ -9,10 +9,8 @@ const statusDiv = document.getElementById('status');
 const resultatDiv = document.getElementById('resultat');
 const filSkjema = document.getElementById('filSkjema');
 const filInput = document.getElementById('lydFil');
-const spraakValg = document.getElementById('spraakValg');
 const sendFilBtn = document.querySelector('#filSkjema button[type="submit"]');
 const tidsbrukDiv = document.getElementById('tidsbruk');
-const tekstSpraakElement = document.getElementById('tekstSpraak');
 
 const MAX_FILESIZE = 50 * 1024 * 1024;
 const TILLATTE_TYPER = ["audio/mpeg", "audio/wav", "audio/mp3", "audio/ogg", "audio/x-m4a", "video/mp4", "audio/webm"];
@@ -21,7 +19,9 @@ function settLasterTilstand(laster) {
     startBtn.disabled = laster;
     filInput.disabled = laster;
     sendFilBtn.disabled = laster;
-    tekstSpraakElement.disabled = laster; // Oppdatert variabelnavn!
+
+    document.querySelectorAll('input[name="lydSpraak"]').forEach(radio => radio.disabled = laster);
+    document.querySelectorAll('input[name="oversett"]').forEach(radio => radio.disabled = laster);
 }
 
 function startStoppeklokke() {
@@ -59,6 +59,29 @@ const modellBeskrivelse = document.getElementById('modellBeskrivelse');
 const kjernerSlider = document.getElementById('kjernerSlider');
 const kjernerBeskrivelse = document.getElementById('kjernerBeskrivelse');
 const filOpplastingSeksjon = document.getElementById('filOpplastingSeksjon');
+
+
+// --- LOGIKK FOR SPRÅK OG OVERSETTELSE ---
+const spraakRadios = document.querySelectorAll('input[name="lydSpraak"]');
+const oversettJa = document.getElementById('oversettJa');
+const oversettNei = document.getElementById('oversettNei');
+const oversettJaLabel = document.getElementById('oversettJaLabel');
+
+spraakRadios.forEach(radio => {
+    radio.addEventListener('change', (e) => {
+        if (e.target.value === 'en') {
+            // Tving til "Nei" og deaktiver "Ja" hvis kildespråket er engelsk
+            oversettNei.checked = true;
+            oversettJa.disabled = true;
+            oversettJaLabel.style.opacity = '0.4'; // Gjør teksten grå og transparent
+        } else {
+            // Aktiver "Ja" igjen hvis kildespråket er norsk
+            oversettJa.disabled = false;
+            oversettJaLabel.style.opacity = '1';
+        }
+    });
+});
+
 
 const opptakBoks = document.getElementById('opptakBoks');
 const opptakTeller = document.getElementById('opptakTeller');
@@ -216,25 +239,34 @@ async function sendTilBackend(filData, filNavn) {
     const modellVerdi = modellSlider.value;
     const faktiskModell = modellNavn[modellVerdi];
     const kjernerVerdi = kjernerSlider.value;
-    const tekstSpraak = document.getElementById('tekstSpraak').value;
-    const lydSpraak = document.querySelector('input[name="lydSpraak"]:checked').value;
+
+
+    const kildeSpraakKode = document.querySelector('input[name="lydSpraak"]:checked').value;
+    const vilOversette = document.querySelector('input[name="oversett"]:checked').value;
+
+
+    const lydSpraakFullt = (kildeSpraakKode === "en") ? "engelsk" : "norsk";
+
+
+    let utdataSpraak = kildeSpraakKode;
+    if (vilOversette === "ja") {
+        utdataSpraak = "en";
+    }
 
     formData.append('modell', faktiskModell);
     formData.append('kjerner', kjernerVerdi);
     formData.append('file', filData, filNavn);
-    formData.append('tekst_spraak', tekstSpraak);
-    formData.append('lyd_spraak', lydSpraak);
+
+    // Her er de riktige nøklene FastAPI ser etter!
+    formData.append('lyd_spraak', lydSpraakFullt);
+    formData.append('tekst_spraak', utdataSpraak);
 
     try {
+        // ... (resten av try/catch-blokken forblir nøyaktig lik som før)
         const response = await fetch('/transkriber', {
             method: 'POST',
             body: formData
         });
-
-        if (response.status === 429) {
-            const errorData = await response.json();
-            throw new Error(errorData.detail);
-        }
 
         if (!response.ok) throw new Error("Serverfeil ved opplasting");
 
@@ -245,8 +277,8 @@ async function sendTilBackend(filData, filNavn) {
     } catch (err) {
         clearInterval(tidtaker);
         settLasterTilstand(false);
-        statusDiv.innerText = "Transkribering avbrutt:";
-        resultatDiv.innerText = err.message;
+        statusDiv.innerText = "Nettverksfeil eller avvist av server.";
+        resultatDiv.innerText = String(err);
     }
 }
 

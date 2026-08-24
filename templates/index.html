@@ -23,33 +23,33 @@
 
             <!-- Kildespråk (Radio) -->
             <div class="setting-row">
-                <div class="setting-label">Kildespråk (Lyd)</div>
+                <div class="setting-label">Kildespråk </div>
                 <div class="setting-control radio-gruppe">
                     <label>
-                        <input type="radio" name="lydSpraak" value="norsk" checked>
+                        <input type="radio" name="lydSpraak" value="no" checked>
                         Norsk
                     </label>
-                    <label>
-                        <input type="radio" name="lydSpraak" value="engelsk">
+                    <label style="margin-left: 15px;">
+                        <input type="radio" name="lydSpraak" value="en">
                         Engelsk
                     </label>
                     <p></p>
+
                 </div>
             </div>
 
-
-
-            <!-- Utdata (Dropdown) -->
+            <!-- Oversettelse (Radio) -->
             <div class="setting-row">
-                <div class="setting-label">Utdata (Tekst)</div>
-                <div class="setting-control">
-                    <select id="tekstSpraak">
-                        <option value="no" selected>Norsk</option>
-                        <option value="en">Engelsk</option>
-                        <option value="sv">Svensk</option>
-                        <option value="da">Dansk</option>
-                        <option value="de">Tysk</option>
-                    </select>
+                <div class="setting-label">Oversett til engelsk?</div>
+                <div class="setting-control radio-gruppe">
+                    <label>
+                        <input type="radio" name="oversett" value="nei" id="oversettNei" checked>
+                        Nei
+                    </label>
+                    <label id="oversettJaLabel" style="margin-left: 15px;">
+                        <input type="radio" name="oversett" value="ja" id="oversettJa">
+                        Ja
+                    </label>
                 </div>
             </div>
 
