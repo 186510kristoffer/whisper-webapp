@@ -2,6 +2,7 @@
 
 echo "Starter kobling til OnePlus"
 sudo uhubctl -l 1-2 -p 1 -a on > /dev/null
+sudo uhubctl -l 2-3 -p 1 -a on > /dev/null
 
 echo "Venter på at koblingen skal registreres"
 ONEPLUS_IFACE=""

@@ -14,6 +14,7 @@ from database import SessionLocal, Transkripsjon, Telemetri
 
 WHISPER_URL = os.getenv("WHISPER_URL", "http://127.0.0.1:8080/inference")
 WHISPER_BASE_URL = os.getenv("WHISPER_BASE_URL", "http://127.0.0.1:8080/")
+MAX_BAT_TEMP_C = 48.0
 
 telefon_lock = asyncio.Lock()
 TILSTANDS_FIL = "lading_aktiv"
@@ -232,15 +233,33 @@ async def hent_og_logg_telemetri():
         data = output.split(",")
         if len(data) == 4 and data[0].isdigit():
             prosent = int(data[0])
+            bat_temp = float(data[1])
+            cpu_temp = float(data[2])
+            pmic_temp = float(data[3])
             fase_tekst = "Lader" if er_i_ladefase else "Tømmer"
 
             lagre_telemetri_i_db(
                 batteri_prosent=prosent,
                 fase=fase_tekst,
-                bat_temp=float(data[1]),
-                cpu_temp=float(data[2]),
-                pmic_temp=float(data[3])
+                bat_temp=bat_temp,
+                cpu_temp=cpu_temp,
+                pmic_temp=pmic_temp
             )
+
+            if bat_temp >= MAX_BAT_TEMP_C:
+                print(f"[Sikkerhet] Batteritemperatur kritisk ({bat_temp} C >= {MAX_BAT_TEMP_C} C)! Stopper whisper-server og kutter USB-strøm.")
+                er_i_ladefase = False
+                proc_kill = await asyncio.create_subprocess_exec(
+                    "ssh", "-o", "ConnectTimeout=5", "oneplus", "pkill whisper-server",
+                    stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL
+                )
+                await proc_kill.communicate()
+                proc_stop = await asyncio.create_subprocess_exec(
+                    "./scripts/stopp-oneplus.sh",
+                    stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL
+                )
+                await proc_stop.communicate()
+                return None
 
             return prosent
     return None
@@ -385,7 +404,21 @@ async def prosesser_lyd_i_bakgrunn(jobb_id: str, temp_inn_sti: str, filnavn: str
                     ssh_temp = ["ssh", "-o", "ConnectTimeout=5", "oneplus", "~/scripts/telemetri.sh"]
                     proc_temp = await asyncio.create_subprocess_exec(*ssh_temp, stdout=asyncio.subprocess.PIPE)
                     out_temp, _ = await proc_temp.communicate()
-                    slutt_temp = float(out_temp.decode().strip().split(",")[2])
+                    parts = out_temp.decode().strip().split(",")
+                    bat_slutt_temp = float(parts[1])
+                    slutt_temp = float(parts[2])
+                    if bat_slutt_temp >= MAX_BAT_TEMP_C:
+                        print(f"[Sikkerhet] Batteritemperatur etter jobb kritisk ({bat_slutt_temp} C >= {MAX_BAT_TEMP_C} C)! Kutter USB-strøm.")
+                        proc_kill = await asyncio.create_subprocess_exec(
+                            "ssh", "-o", "ConnectTimeout=5", "oneplus", "pkill whisper-server",
+                            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL
+                        )
+                        await proc_kill.communicate()
+                        proc_stop = await asyncio.create_subprocess_exec(
+                            "./scripts/stopp-oneplus.sh",
+                            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL
+                        )
+                        await proc_stop.communicate()
 
                 except Exception:
                     pass
